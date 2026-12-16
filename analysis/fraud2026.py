@@ -117,6 +117,11 @@ def forensics(P):
                          other_tenths_mean=cnt[1:].mean(), peak_ratio=cnt[0] / cnt[1:].mean(),
                          hh_votes_share=100 * g.ballots[g.hh].sum() / b,
                          hh_er_share_of_er=100 * g.er[g.hh].sum() / er))
+        # national variant: one reference (mode and ER share) for the whole country
+        mN, s0N, exN = shpilkin(g)
+        rows[-1].update(nat_mode=mN, nat_s0=s0N, nat_excess_M=exN.sum() / 1e6,
+                        nat_er_corr=100 * (er - exN.sum()) / (v - exN.sum()),
+                        nat_turn_corr=100 * (b - exN.sum()) / reg)
     Y = pd.DataFrame(rows).set_index('year')
     R = (P.groupby(['region', 'year'])
          .agg(reg=('reg', 'sum'), er=('er', 'sum'), valid=('valid', 'sum'), ballots=('ballots', 'sum'),
@@ -142,6 +147,18 @@ def alt_reference(P, R, year, ref):
                 er_corr=100 * (g.er.sum() - ex.sum()) / (g.valid.sum() - ex.sum()))
 
 
+def nat_prior(P, year, ref):
+    """National mode of `year`, national reference ER share of `ref` (variants 2 and 3 combined)."""
+    s_ref = shpilkin(P[P.year == ref])[1]
+    g = P[P.year == year]
+    m = shpilkin(g)[0]
+    ok = g.turn.between(0, 1)
+    hv = np.minimum(g.valid, (g.valid - g.er) / (1 - s_ref))
+    ex = np.where(ok & (g.turn > m), g.valid - hv, 0).clip(min=0).sum()
+    return dict(year=year, ref=f'national {ref}', excess_M=ex / 1e6,
+                er_corr=100 * (g.er.sum() - ex) / (g.valid.sum() - ex))
+
+
 def did2(R, var, a, b, treated, rng, nperm=5000):
     w = R.pivot(index='region', columns='year', values=var)[[a, b]].dropna()
     d = w[b] - w[a]
@@ -157,14 +174,17 @@ def figure(Y, R, alt, out):
                          'savefig.dpi': 400, 'savefig.bbox': 'tight', 'legend.frameon': False})
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw=dict(wspace=0.35))
     yrs = list(Y.index)
-    a.plot(yrs, Y.excess_M, '-o', color='black', lw=1.4, ms=4, label='Опора: модальная явка того же года')
+    a.plot(yrs, Y.excess_M, '-o', color='black', lw=1.4, ms=4, label='Опора региона того же года')
     a.plot([2021, 2026], [alt[(2021, 2016)], alt[(2026, 2021)]], '--s', color=ACC, lw=1.4, ms=4,
-           label='Опора: доля ЕР у модальных УИК\nна прошлых выборах')
+           label='Опора региона с прошлых выборов')
+    a.plot(yrs, Y.nat_excess_M, ':^', color='#6B6B6B', lw=1.2, ms=4, label='Одна опора на всю страну')
+    a.annotate('%.1f млн' % Y.loc[2026, 'nat_excess_M'], (2026, Y.loc[2026, 'nat_excess_M']), xytext=(-6, 6),
+               textcoords='offset points', ha='right', fontsize=8, color='#6B6B6B')
     a.annotate('%.1f млн' % alt[(2026, 2021)], (2026, alt[(2026, 2021)]), xytext=(-6, 6),
                textcoords='offset points', ha='right', fontsize=8, color=ACC)
     a.annotate('%.1f млн' % Y.loc[2026, 'excess_M'], (2026, Y.loc[2026, 'excess_M']), xytext=(-6, -12),
                textcoords='offset points', ha='right', fontsize=8)
-    a.set_xticks(yrs); a.set_ylim(0, 15); a.set_xlim(2009.5, 2027.5)
+    a.set_xticks(yrs); a.set_ylim(0, 20); a.set_xlim(2009.5, 2027.5)
     a.set_ylabel('«Лишние» голоса ЕР, млн'); a.legend(loc='lower left', handlelength=2.2)
     a.text(-0.18, 1.02, 'a', transform=a.transAxes, fontweight='bold', fontsize=10)
     s = R.pivot(index='region', columns='year', values='s0p')[[2021, 2026]].dropna()
@@ -176,6 +196,35 @@ def figure(Y, R, alt, out):
     b.set_xlabel('Доля ЕР у УИК с модальной явкой, 2021, %'); b.set_ylabel('То же, 2026, %')
     b.text(-0.18, 1.02, 'b', transform=b.transAxes, fontweight='bold', fontsize=10)
     fig.savefig(out / 'fig_fraud_excess.png')
+    plt.close(fig)
+
+
+def figure2(P, R, out):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw=dict(wspace=0.35))
+    big = (P.reg >= 100) & (P.valid >= 100)
+    for i, (y, col) in enumerate([(2021, '#6B6B6B'), (2026, ACC)]):
+        g = P[(P.year == y) & big]
+        dig = (np.round(1000 * g.er_sh) % 10).astype(int)
+        cnt = np.bincount(dig, minlength=10)
+        a.plot(np.arange(10), cnt / cnt[1:].mean(), '-o' if y == 2026 else '--s', color=col,
+               ms=4, lw=1.2, label=str(y))
+    a.axhline(1, color='black', lw=0.6, ls=':')
+    a.set_xticks(range(10)); a.set_xticklabels(['.%d' % d for d in range(10)])
+    a.set_ylim(0.9, 1.27)
+    a.set_xlabel('Десятая доля процента ЕР на участке'); a.set_ylabel('Участков к среднему по .1–.9')
+    a.legend(loc='upper right')
+    a.text(-0.18, 1.02, 'a', transform=a.transAxes, fontweight='bold', fontsize=10)
+    w = R.pivot(index='region', columns='year', values='exc_share')[[2021, 2026]].dropna()
+    t = w.index.isin(NEWGOV)
+    b.scatter(w[2021][~t], w[2026][~t], s=12, color='black', alpha=0.7, lw=0, label='Губернатор тот же')
+    b.scatter(w[2021][t], w[2026][t], s=14, facecolor='none', edgecolor=ACC, lw=0.9, label='Новый губернатор')
+    hi = float(np.ceil(w.values.max() + 2))
+    b.plot([0, hi], [0, hi], color='#6B6B6B', lw=0.8, ls=':')
+    b.set_xlim(-1, hi); b.set_ylim(-1, hi)
+    b.set_xlabel('«Лишние» голоса ЕР, 2021, % действ.'); b.set_ylabel('То же, 2026, %')
+    b.legend(loc='upper left', handletextpad=0.2)
+    b.text(-0.18, 1.02, 'b', transform=b.transAxes, fontweight='bold', fontsize=10)
+    fig.savefig(out / 'fig_fraud_regions.png')
     plt.close(fig)
 
 
@@ -191,7 +240,7 @@ def main():
     Y.to_csv(out / 'national_forensics.csv')
     R.to_csv(out / 'region_forensics_2011_2026.csv', index=False)
     A = pd.DataFrame([alt_reference(P, R, 2026, 2021), alt_reference(P, R, 2026, 2016),
-                      alt_reference(P, R, 2021, 2016)])
+                      alt_reference(P, R, 2021, 2016), nat_prior(P, 2026, 2021), nat_prior(P, 2021, 2016)])
     A.to_csv(out / 'alt_reference_2026.csv', index=False)
     alt = {(r.year, r.ref): r.excess_M for r in A.itertuples()}
     W = R.pivot(index='region', columns='year', values='exc_share')
@@ -207,6 +256,7 @@ def main():
                              n_treat=nt, n_ctrl=nc))
     pd.DataFrame(rows).to_csv(out / 'did_newgov.csv', index=False)
     figure(Y, R, alt, out)
+    figure2(P, R, out)
     print(Y.round(2).T)
     print(A.round(2))
     print('Spearman of regional excess share:', {k: round(v, 2) for k, v in rho.items()})
