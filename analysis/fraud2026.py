@@ -191,7 +191,6 @@ def figure(Y, R, alt, out):
     b.scatter(s[2021], s[2026], s=10, color='black', alpha=0.7, lw=0)
     lim = [15, float(np.ceil(s.values.max() + 3))]
     b.plot(lim, lim, color='#6B6B6B', lw=0.8, ls=':')
-    b.text(60, 40, 'линия равенства:\nдоля не изменилась', fontsize=7, color='#6B6B6B')
     b.set_xlim(lim); b.set_ylim(lim)
     b.set_xlabel('Доля ЕР на опорных участках\nрегиона, 2021, %')
     b.set_ylabel('Доля ЕР на опорных участках\nрегиона, 2026, %')
