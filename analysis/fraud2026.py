@@ -172,12 +172,12 @@ def figure(Y, R, alt, out):
     plt.rcParams.update({'font.size': 9, 'axes.labelsize': 9, 'legend.fontsize': 7, 'xtick.labelsize': 7,
                          'ytick.labelsize': 7, 'axes.spines.top': False, 'axes.spines.right': False,
                          'savefig.dpi': 400, 'savefig.bbox': 'tight', 'legend.frameon': False})
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw=dict(wspace=0.35))
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.4), gridspec_kw=dict(wspace=0.45))
     yrs = list(Y.index)
-    a.plot(yrs, Y.excess_M, '-o', color='black', lw=1.4, ms=4, label='Опора региона того же года')
+    a.plot(yrs, Y.excess_M, '-o', color='black', lw=1.4, ms=4, label='Опора своя для каждого региона, те же выборы\n(стандартный метод Шпилькина)')
     a.plot([2021, 2026], [alt[(2021, 2016)], alt[(2026, 2021)]], '--s', color=ACC, lw=1.4, ms=4,
-           label='Опора региона с прошлых выборов')
-    a.plot(yrs, Y.nat_excess_M, ':^', color='#6B6B6B', lw=1.2, ms=4, label='Одна опора на всю страну')
+           label='Опора своя для каждого региона,\nдоля ЕР взята с прошлых выборов')
+    a.plot(yrs, Y.nat_excess_M, ':^', color='#6B6B6B', lw=1.2, ms=4, label='Одна опора на всю страну, те же выборы')
     a.annotate('%.1f млн' % Y.loc[2026, 'nat_excess_M'], (2026, Y.loc[2026, 'nat_excess_M']), xytext=(-6, 6),
                textcoords='offset points', ha='right', fontsize=8, color='#6B6B6B')
     a.annotate('%.1f млн' % alt[(2026, 2021)], (2026, alt[(2026, 2021)]), xytext=(-6, 6),
@@ -185,22 +185,23 @@ def figure(Y, R, alt, out):
     a.annotate('%.1f млн' % Y.loc[2026, 'excess_M'], (2026, Y.loc[2026, 'excess_M']), xytext=(-6, -12),
                textcoords='offset points', ha='right', fontsize=8)
     a.set_xticks(yrs); a.set_ylim(0, 20); a.set_xlim(2009.5, 2027.5)
-    a.set_ylabel('«Лишние» голоса ЕР, млн'); a.legend(loc='lower left', handlelength=2.2)
+    a.set_ylabel('Оценка вброшенных голосов за ЕР, млн'); a.legend(loc='upper left', bbox_to_anchor=(-0.22, -0.16), handlelength=2.2, labelspacing=0.6, ncol=1)
     a.text(-0.18, 1.02, 'a', transform=a.transAxes, fontweight='bold', fontsize=10)
     s = R.pivot(index='region', columns='year', values='s0p')[[2021, 2026]].dropna()
     b.scatter(s[2021], s[2026], s=10, color='black', alpha=0.7, lw=0)
     lim = [15, float(np.ceil(s.values.max() + 3))]
     b.plot(lim, lim, color='#6B6B6B', lw=0.8, ls=':')
-    b.text(62, 40, 'без изменений', fontsize=7, color='#6B6B6B')
+    b.text(60, 40, 'линия равенства:\nдоля не изменилась', fontsize=7, color='#6B6B6B')
     b.set_xlim(lim); b.set_ylim(lim)
-    b.set_xlabel('Доля ЕР у УИК с модальной явкой, 2021, %'); b.set_ylabel('То же, 2026, %')
+    b.set_xlabel('Доля ЕР на опорных участках\nрегиона, 2021, %')
+    b.set_ylabel('Доля ЕР на опорных участках\nрегиона, 2026, %')
     b.text(-0.18, 1.02, 'b', transform=b.transAxes, fontweight='bold', fontsize=10)
     fig.savefig(out / 'fig_fraud_excess.png')
     plt.close(fig)
 
 
 def figure2(P, R, out):
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw=dict(wspace=0.35))
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw=dict(wspace=0.5))
     big = (P.reg >= 100) & (P.valid >= 100)
     for i, (y, col) in enumerate([(2021, '#6B6B6B'), (2026, ACC)]):
         g = P[(P.year == y) & big]
@@ -211,7 +212,8 @@ def figure2(P, R, out):
     a.axhline(1, color='black', lw=0.6, ls=':')
     a.set_xticks(range(10)); a.set_xticklabels(['.%d' % d for d in range(10)])
     a.set_ylim(0.9, 1.27)
-    a.set_xlabel('Десятая доля процента ЕР на участке'); a.set_ylabel('Участков к среднему по .1–.9')
+    a.set_xlabel('Цифра десятых в доле ЕР на участке (.0 = целый процент)')
+    a.set_ylabel('Число участков, в долях от среднего\nпо цифрам .1–.9')
     a.legend(loc='upper right')
     a.text(-0.18, 1.02, 'a', transform=a.transAxes, fontweight='bold', fontsize=10)
     w = R.pivot(index='region', columns='year', values='exc_share')[[2021, 2026]].dropna()
@@ -221,7 +223,8 @@ def figure2(P, R, out):
     hi = float(np.ceil(w.values.max() + 2))
     b.plot([0, hi], [0, hi], color='#6B6B6B', lw=0.8, ls=':')
     b.set_xlim(-1, hi); b.set_ylim(-1, hi)
-    b.set_xlabel('«Лишние» голоса ЕР, 2021, % действ.'); b.set_ylabel('То же, 2026, %')
+    b.set_xlabel('Вброшенные голоса за ЕР, 2021,\n% от действительных бюллетеней')
+    b.set_ylabel('Вброшенные голоса за ЕР, 2026,\n% от действительных бюллетеней')
     b.legend(loc='upper left', handletextpad=0.2)
     b.text(-0.18, 1.02, 'b', transform=b.transAxes, fontweight='bold', fontsize=10)
     fig.savefig(out / 'fig_fraud_regions.png')
