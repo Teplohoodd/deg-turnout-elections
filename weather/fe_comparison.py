@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-# Claude Science — the python cells of one conversation, exported 2026-12-20 14:21 UTC
-# assembled by Claude Science from its record of each cell (the cell's code as read back after it ran) — the code that RAN, nothing re-derived but for ACCOUNT-ID-REMOVED, which stands for an account's folder in a path, and for a cell marked kept, which stands indented inside try/except and ends with the statement that failed; run it top to bottom in one interpreter
 
 # ── cell 1 · run_2450rsycrtzanrcbmmj4hqkpgk · succeeded ─────────────────────────────────────────────
 import importlib
