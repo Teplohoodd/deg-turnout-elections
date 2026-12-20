@@ -239,3 +239,6 @@
 - Таблицы: `fe_comparison.csv`, `fe_comparison_6elections.csv`, `shpilkin_rain_6elections.csv`, `mechanism_tests.csv`.
 - Код: `build_shpilkin6.py` и `build_lines6.py` (сборка панелей; запуск указан в шапке файла). Скрипты расчётов в порядке выполнения: `weather_turnout_v0.py` (загрузка ERA5, первые оценки, тест УИК), `fe_comparison.py`, `fe_comparison_6elections.py`, `shpilkin_rain_6elections.py`, `mechanism_tests.py`. Это выгрузки рабочих ячеек: в них есть и ячейки, упавшие с ошибкой, и повторы после перезапуска.
 - `REPORT_v0.md` — первая записка (три выборы и тест УИК).
+
+## 10. Дополнение
+Утренние осадки, облачность и прогноз накануне: [REPORT_extensions.md](REPORT_extensions.md). Коротко: утренний дождь (06–08) снижает явку, пасмурность без дождя не влияет, эффект прогноза сверх фактической погоды не обнаружен.
